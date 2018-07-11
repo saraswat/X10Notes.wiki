@@ -33,7 +33,7 @@ This site contains my notes on research directions in X10.
   * SOS semantics
 
 
-* Resilient and Elastic X10
+* [Resilient and Elastic X10](Resilient-X10)
   * Happens Before Invariance
   * Resilient Store
   * Implementation with Sockets
