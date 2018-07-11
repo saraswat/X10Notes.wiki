@@ -1,9 +1,21 @@
-# Resilient X10
+# Resilience and Elasticity
+
+The goal of the Resilient X10 system is to support the full power of X10 in a run-time context where places may asynchronously and arbitrarily fail. Within such a programming language, the expectation is that a wide variety of resilient data- and control-structures (such as Spark's RDD, resilient global load balancing library) can be programmed cleanly and efficiently. 
+
+The Resilient X10 system allows X10 programs to continue execution even if a place `P`  _fails_. Failure causes instant loss of the heap and activities at `P`. 
+
+The failure is reified by the runtime as asynchronous exceptions thrown by all `at(P) S` activities executing at the failed place `P`. Existing global references to locations in `P` now dangle: but any attempt to use them must go through an `at(P) S` statement, which will henceforth throw a `BadPlaceException`. 
+
+Failure may rupture the control graph of the X10 computation, leaving _orphan activities_: activities spawned at a different place `Q` by an `at (Q) S`) executing at the (failed) place `P`, and controlled by a `finish` running at `P` or some other place `R`. These activities will continue to run, potentially mutating state at `Q` or any other place, and causing unpredictable race conditions. Resilient X10 guarantees the _happens before invariance_: even though portions of the control graph may have disappeared the run-time system will maintain enough state (at the cost of some overhead) to recover the closest controlling (ancestor) finish for the orphans that is not located at the failed place `P`, and rebind the orphans to this ancestor. This ensures that as the program continues execution all happens before relationships between statement instances that remain executing, according to the _original_ program will continue to be respected. This property is known as _happens before invariance_ (HBI). Hence Resilient X10 programmers may write code under the guarantee that failure of a place will not introduce any new race conditions.
+
+After failure, the user has to write code to repair the data-state of the executing program, possibly ignoring the loss of data at the failed place `P`, reconstructing it, or restoring it from a checkpoint in some other place. If data is reconstructed or restored, it must be redistributed across existing places, potentially leading to complex recovery code. 
+
+Elastic X10 (discussed in reference 3 below) allows the programmer the possibility of dynamically creating a new place and using it as a `drop in` replacement for the failed place (_non-shrinking recovery_). Another crucial capability is the provisioning of (potentially expensive) _resilient memory_ in the system. Resilient memory is typically implemented by an external system or by an implementation within X10 that replicates state across multiple places. The system is considered to fail _catastrophically_ (no recovery is possible) if resilient memory itself fails. The abstraction of resilient memory makes it much easier to write failure recovery code at the application level. 
 
 The papers on this topic are:
-* Cunningham, Grove, Herta, Iyengar, Kawachiya, Murata, Saraswat, Takeuchi, Tardieu: ["Resilient X10: efficient failure-aware programming"](https://dl.acm.org/citation.cfm?id=2555248), PPoPP 2014.
-* Crafa, Cunningham, Saraswat, Shinnar, Tardieu: ["Semantics of (Resilient) X10"](https://dl.acm.org/citation.cfm?id=2555248), ECOOP, 2014. 
-* Grove, Hamouda, Herta, Iyengar, Kawachiya, Milthorpe, Saraswat, Shinnar, Takeuchi, Tardieu: ["Failure Recovery in Resilient X10"](https://dl.acm.org/citation.cfm?id=2555248), IBM Technical Report, 2017.
-* Hamouda, Herta, Milthorpe, Grove, Tardieu: ["Resilient X10 over MPI User Level Failure Mitigation"](https://pldi16.sigplan.org/event/x10-2016-papers-resilient-x10-over-mpi-user-level-failure-mitigation), X10'17 workshop, 2017. 
-* Hamouda, Milthorpe, Strazdins, Saraswat: ["A Resilient Framework for Iterative Linear Algebra Applications in X10"](https://ieeexplore.ieee.org/document/7284416/), IEEE International Parallel and Distributed Processing Symposium Workshop, 2015.
-* Fohry, Bungart, Plock: ["Fault Tolerance for Lifeline-Based Global Load Balancing"](https://www.scirp.org/journal/PaperInforCitation.aspx?PaperID=81501), Journal of Software Engineering and Applications, Volume 10, Issue 13 (December 2017)
+1. Cunningham, Grove, Herta, Iyengar, Kawachiya, Murata, Saraswat, Takeuchi, Tardieu: ["Resilient X10: efficient failure-aware programming"](https://dl.acm.org/citation.cfm?id=2555248), PPoPP 2014.
+1. Crafa, Cunningham, Saraswat, Shinnar, Tardieu: ["Semantics of (Resilient) X10"](https://dl.acm.org/citation.cfm?id=2555248), ECOOP, 2014. 
+1. Grove, Hamouda, Herta, Iyengar, Kawachiya, Milthorpe, Saraswat, Shinnar, Takeuchi, Tardieu: ["Failure Recovery in Resilient X10"](https://dl.acm.org/citation.cfm?id=2555248), IBM Technical Report, 2017.
+1. Hamouda, Herta, Milthorpe, Grove, Tardieu: ["Resilient X10 over MPI User Level Failure Mitigation"](https://pldi16.sigplan.org/event/x10-2016-papers-resilient-x10-over-mpi-user-level-failure-mitigation), X10'17 workshop, 2017. 
+1. Hamouda, Milthorpe, Strazdins, Saraswat: ["A Resilient Framework for Iterative Linear Algebra Applications in X10"](https://ieeexplore.ieee.org/document/7284416/), IEEE International Parallel and Distributed Processing Symposium Workshop, 2015.
+1. Fohry, Bungart, Plock: ["Fault Tolerance for Lifeline-Based Global Load Balancing"](https://www.scirp.org/journal/PaperInforCitation.aspx?PaperID=81501), Journal of Software Engineering and Applications, Volume 10, Issue 13 (December 2017)
